@@ -36,8 +36,8 @@ keep the default branch in a known baseline state.
   - duplicate keys where last assignment is the effective value.
 - Compose validation path in reusable workflow using the local image tag through
   `docker-compose.yaml`.
-- Moving image tags named by the main version only (Docker Hub and ghcr, equal
-  digests), the combined git tag/release `<root tag>-secondary-<secondary tag>`
+- Moving image tags named by the main version only (Docker Hub and ghcr, same config
+  digest), the combined git tag/release `<root tag>-secondary-<secondary tag>`
   (created only when a main version changes; dependency-only bumps refresh the
   release body), and publish mode (a push
   to `main` re-publishes the committed Dockerfile without nvchecker/dfupdate).
@@ -102,7 +102,7 @@ Run **Integration Scenario** (`gh workflow run scenario.yaml -R snw35/cicd-integ
 
 | Scenario | What it does | `verify-reset` asserts |
 |---|---|---|
-| `main` | baseline as is: stale main versions + base bump; starts the update run | versions updated; new git tag `<root tag>-secondary-<secondary tag>` at HEAD + release whose body marks HEAD; image tags (main version only) have equal digests on both registries and carry the revision label |
+| `main` | baseline as is: stale main versions + base bump; starts the update run | versions updated; new git tag `<root tag>-secondary-<secondary tag>` at HEAD + release whose body marks HEAD; image tags (main version only) have the same config digest and the revision label on both registries, and the release body lists each registry's manifest digest (these may differ between registries) |
 | `dependency` | makes the main versions current so only the base image bumps; first seeds a tag + release for that version | the seeded tag did not move, no tag at HEAD, the release body was refreshed to mark HEAD; images as above |
 | `handfix` | seeds a tag + release, then pushes a Dockerfile comment edit (publish mode, push event) | same as `dependency`, plus nvchecker/dfupdate steps skipped |
 
