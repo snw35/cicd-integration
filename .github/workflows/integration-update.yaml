@@ -36,7 +36,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: snw35/cicd/.github/workflows/container-update.yaml@main
+    uses: snw35/cicd/.github/workflows/container-update.yaml@ac3f1c6a02e7a260c313394143fb11396a3274b3
     with:
       WORKDIRS: '[".","secondary"]'
       IMAGE_TAG: SAMPLE_VERSION
