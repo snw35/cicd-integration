@@ -6,7 +6,9 @@ Usage: verify_release.py name | main|dependency|handfix
 tags (main version only, folder prefix for secondary) joined in workdir order.
 
 For every scenario: both targets have their image tag on Docker Hub and ghcr
-with equal digests and the revision label, and a GitHub release for the name
+with the same image config digest and the revision label (manifest digests may
+differ per registry), each registry's manifest digest listed in the release
+body next to its ref, and a GitHub release for the name
 exists whose body carries the state marker of HEAD (a freshly built state).
 * main: a main version changed, so the git tag is new and sits at HEAD.
 * dependency, handfix: the release for that main version existed before (the
@@ -17,6 +19,7 @@ exists whose body carries the state marker of HEAD (a freshly built state).
 Environment: GITHUB_REPOSITORY, GH_TOKEN, RUN_ID (run to inspect, handfix).
 """
 
+import json
 import os
 import re
 import shlex
@@ -87,6 +90,26 @@ def digest(ref: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+def config_digest(ref: str) -> str:
+    """Image config digest of `ref` (equal across registries for the same build,
+    unlike the manifest digest). Follows an index to its first image manifest."""
+
+    def raw(target: str) -> dict:
+        result = subprocess.run(
+            ["docker", "buildx", "imagetools", "inspect", target, "--raw"],
+            capture_output=True,
+            text=True,
+        )
+        return json.loads(result.stdout) if result.returncode == 0 else {}
+
+    manifest = raw(ref)
+    for entry in manifest.get("manifests", []):
+        if entry.get("platform", {}).get("os") != "unknown":
+            manifest = raw(f"{ref.rsplit(':', 1)[0]}@{entry['digest']}")
+            break
+    return manifest.get("config", {}).get("digest", "")
+
+
 def has_label(ref: str) -> bool:
     result = subprocess.run(
         [
@@ -133,19 +156,26 @@ def main() -> None:
         print(f"ok: tag {name} stayed at {tag_commit}; no tag at HEAD")
 
     for tag in tags:
-        digests = []
+        configs = []
         for registry in ("", "ghcr.io/"):
             ref = f"{registry}{repo}:{tag}"
-            digests.append(digest(ref))
-            if not digests[-1]:
+            manifest = digest(ref)
+            if not manifest:
                 fail(f"{ref} is missing")
             if not has_label(ref):
                 fail(f"{ref} has no revision label")
-        if digests[0] != digests[1]:
-            fail(f"{repo}:{tag} differs between Docker Hub and ghcr: {digests}")
-        if digests[0] not in body:
-            fail(f"release {name} body does not list the digest {digests[0]} of {tag}")
-        print(f"ok: {repo}:{tag} on both registries ({digests[0]})")
+            configs.append(config_digest(ref))
+            if not configs[-1]:
+                fail(f"{ref} config digest could not be read")
+            # The body lists each registry's ref with its own manifest digest.
+            if not any(
+                f"`{ref}`" in line and manifest in line for line in body.splitlines()
+            ):
+                fail(f"release {name} body does not list {ref} with digest {manifest}")
+            print(f"ok: {ref} manifest {manifest} listed in the release body")
+        if configs[0] != configs[1]:
+            fail(f"{repo}:{tag} config differs between Docker Hub and ghcr: {configs}")
+        print(f"ok: {repo}:{tag} same config digest on both registries ({configs[0]})")
 
     if mode == "handfix":
         jq = (
