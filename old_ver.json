@@ -2,10 +2,10 @@
   "version": 2,
   "data": {
     "BASE": {
-      "version": "3.22"
+      "version": "3.25.1"
     },
     "SAMPLE": {
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   }
 }

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "data": {
+    "BASE": {
+      "version": "3.25.1"
+    },
+    "SAMPLE": {
+      "version": "1.0.1"
+    }
+  }
+}
